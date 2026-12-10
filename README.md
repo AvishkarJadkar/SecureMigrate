@@ -9,6 +9,42 @@ SecureMigrate lets you practise moving funds to a post-quantum **ML-DSA-65**
 (FIPS 204) wallet in one dual-signed transaction, on a local demo chain with
 free test coins.
 
+**Contents:** [Features](#features) · [Tech stack](#tech-stack) ·
+[How it works](#how-it-works) · [Security model](#security-model) · [API](#api) ·
+[Setup](#setup) · [Using the app](#using-the-app) · [Project layout](#project-layout) ·
+[Tests](#tests) · [Troubleshooting](#troubleshooting) · [Demo limitations](#demo-limitations)
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Backend | Python 3.12, FastAPI, SQLAlchemy, SQLite |
+| Post-quantum crypto | liboqs (ML-DSA-65, FIPS 204) on the server; `@noble/post-quantum` in the browser |
+| Classical crypto | `cryptography` (secp256k1) on the server; `@noble/curves` in the browser |
+| Frontend | React 19, Vite 8, React Router 7, lucide icons |
+| Charts | `lightweight-charts` (market); hand-built SVG (benchmark) |
+| Tooling | pytest, oxlint |
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant B as Browser (vault + keys)
+    participant S as API server
+    participant C as Chain (SQLite)
+    B->>S: POST /migrate/prepare (old + new address)
+    S-->>B: unsigned migration + tx_hash (nonce, expiry, chain ID)
+    B->>B: verify fields, recompute tx_hash
+    B->>B: sign tx_hash with ECDSA key and ML-DSA key
+    B->>S: POST /migrate (fields + both signatures)
+    S->>S: rebuild tx, re-hash, verify both signatures, check nonce/replay
+    S->>C: mine block, move full balance, mark old wallet migrated
+    S-->>B: migration record
+```
+
+Transfers follow the same prepare → verify → sign → submit pattern with a single
+signature. Private keys never leave the browser at any step.
+
 ## Features
 
 - **Client-custody wallets.** ECDSA (secp256k1) and ML-DSA-65 keys are created in
@@ -221,6 +257,17 @@ cd frontend
 npm run lint
 npm run build
 ```
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Backend fails to start with a liboqs / `oqs.dll` error | Run `.\scripts\build_liboqs.ps1` and check `backend/liboqs/bin/oqs.dll` exists |
+| UI shows "API offline" or requests fail with CORS errors | Start the backend on port 8000, or set `VITE_API_URL` and add the UI's origin to `CORS_ORIGINS` |
+| Market section says "Offline" or "Delayed" | Binance (and CoinGecko) are unreachable from your network; the rest of the app still works |
+| Forgot the vault password | Keys cannot be recovered by design; clear the site's data and create a new vault |
+| Wallets missing after switching browser or clearing data | Keys live only in the browser that created them |
+| Want a fresh chain | Stop the backend, back up and delete `data/securemigrate.db`, start again |
 
 ## Database notes
 
