@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowRightLeft,
@@ -14,6 +14,9 @@ import api from '../api';
 import { useVault } from '../context/VaultContext';
 import { signTxHash } from '../lib/crypto';
 import { computeTxHash } from '../lib/txhash';
+import NextStepHint from '../components/onboarding/NextStepHint';
+import Term from '../components/onboarding/Term';
+import { mergeWallets } from '../lib/guide';
 import {
   Badge,
   CopyButton,
@@ -31,11 +34,13 @@ const STEPS = ['Compose', 'Review', 'Signed'];
 
 export default function SendPage() {
   const { wallets: localWallets, getWallet } = useVault();
+  const [searchParams] = useSearchParams();
   const [serverWallets, setServerWallets] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [senderAddress, setSenderAddress] = useState('');
-  const [recipient, setRecipient] = useState('');
-  const [amount, setAmount] = useState('');
+  // Deep links from the guide (?from=&to=&amount=) prefill the form.
+  const [senderAddress, setSenderAddress] = useState(() => searchParams.get('from') || '');
+  const [recipient, setRecipient] = useState(() => searchParams.get('to') || '');
+  const [amount, setAmount] = useState(() => searchParams.get('amount') || '');
   const [prepared, setPrepared] = useState(null);
   const [result, setResult] = useState(null);
   const [step, setStep] = useState(0);
@@ -58,11 +63,7 @@ export default function SendPage() {
     load();
   }, []);
 
-  const serverByAddress = new Map(serverWallets.map((wallet) => [wallet.address, wallet]));
-  const myWallets = localWallets.map((wallet) => ({
-    ...wallet,
-    ...(serverByAddress.get(wallet.address) || {}),
-  }));
+  const myWallets = mergeWallets(localWallets, serverWallets);
   const activeWallets = myWallets.filter((wallet) => !wallet.is_migrated);
   // Fall back to the first spendable wallet if the chosen one was migrated.
   const effectiveSender = activeWallets.some((wallet) => wallet.address === senderAddress)
@@ -177,6 +178,7 @@ export default function SendPage() {
       />
 
       {error && <Notice tone="danger">{error}</Notice>}
+      {step === 0 && !error && <NextStepHint wallets={myWallets} />}
 
       {activeWallets.length === 0 ? (
         <EmptyState
@@ -308,7 +310,9 @@ export default function SendPage() {
                     </dd>
                   </div>
                   <div>
-                    <dt>Transaction hash</dt>
+                    <dt>
+                      <Term name="txhash">Transaction hash</Term>
+                    </dt>
                     <dd>
                       <code>{prepared.tx_hash}</code>
                       <CopyButton value={prepared.tx_hash} label="" />

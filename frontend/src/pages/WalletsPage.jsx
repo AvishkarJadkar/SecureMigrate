@@ -13,7 +13,10 @@ import {
 } from 'lucide-react';
 import api from '../api';
 import { useVault } from '../context/VaultContext';
-import { generateWallet } from '../lib/crypto';
+import NextStepHint from '../components/onboarding/NextStepHint';
+import Term from '../components/onboarding/Term';
+import useWalletActions, { errorMessage } from '../hooks/useWalletActions';
+import { mergeWallets } from '../lib/guide';
 import {
   Badge,
   EmptyState,
@@ -27,11 +30,10 @@ import {
 } from '../components/ui';
 
 export default function WalletsPage() {
-  const { wallets: localWallets, addWallet } = useVault();
+  const { wallets: localWallets } = useVault();
+  const { creating, funding, createWallet, fundWallet } = useWalletActions();
   const [serverWallets, setServerWallets] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState('');
-  const [funding, setFunding] = useState('');
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState('');
 
@@ -52,18 +54,9 @@ export default function WalletsPage() {
   }, []);
 
   const create = async (walletType) => {
-    setCreating(walletType);
     setNotice(null);
     try {
-      const wallet = await generateWallet(walletType);
-      const response = await api.post('/wallets', {
-        wallet_type: walletType,
-        public_key: wallet.publicKey,
-      });
-      if (response.data.address !== wallet.address) {
-        throw new Error('The server returned a different address for this key.');
-      }
-      await addWallet(wallet);
+      await createWallet(walletType);
       setNotice({
         tone: 'success',
         text: `${walletType === 'mldsa' ? 'ML-DSA' : 'ECDSA'} wallet created. The private key is encrypted in your local vault.`,
@@ -72,39 +65,24 @@ export default function WalletsPage() {
     } catch (err) {
       setNotice({
         tone: 'danger',
-        text:
-          err.response?.data?.detail ||
-          err.message ||
-          'Could not create the wallet. Try again.',
+        text: errorMessage(err, 'Could not create the wallet. Try again.'),
       });
-    } finally {
-      setCreating('');
     }
   };
 
   const fund = async (address) => {
-    setFunding(address);
     setNotice(null);
     try {
-      await api.post('/chain/faucet', { address, amount: 100 });
+      await fundWallet(address);
       setNotice({ tone: 'success', text: 'Added 100 test coins.' });
       await load();
     } catch (err) {
-      setNotice({
-        tone: 'danger',
-        text: err.response?.data?.detail || 'Faucet request failed.',
-      });
-    } finally {
-      setFunding('');
+      setNotice({ tone: 'danger', text: errorMessage(err, 'Faucet request failed.') });
     }
   };
 
-  const serverByAddress = new Map(serverWallets.map((wallet) => [wallet.address, wallet]));
   const localAddresses = new Set(localWallets.map((wallet) => wallet.address));
-  const myWallets = localWallets.map((wallet) => ({
-    ...wallet,
-    ...(serverByAddress.get(wallet.address) || {}),
-  }));
+  const myWallets = mergeWallets(localWallets, serverWallets);
   const externalWallets = serverWallets.filter(
     (wallet) => !localAddresses.has(wallet.address),
   );
@@ -140,6 +118,7 @@ export default function WalletsPage() {
       />
 
       {error && <Notice tone="danger">{error}</Notice>}
+      {!error && <NextStepHint wallets={myWallets} />}
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
       {creating && (
         <Notice tone="info">
@@ -305,12 +284,19 @@ export default function WalletsPage() {
       <div className="info-grid">
         <article className="info-card">
           <KeyRound size={18} />
-          <h3>ECDSA</h3>
-          <p>Legacy secp256k1 wallet. Use it to try the dual-signed migration flow.</p>
+          <h3>
+            <Term name="ecdsa">ECDSA</Term>
+          </h3>
+          <p>
+            Legacy secp256k1 wallet. Fund it from the <Term name="faucet">faucet</Term>, then try the
+            dual-signed <Term name="migration">migration</Term>.
+          </p>
         </article>
         <article className="info-card">
           <Fingerprint size={18} />
-          <h3>ML-DSA-65</h3>
+          <h3>
+            <Term name="mldsa">ML-DSA-65</Term>
+          </h3>
           <p>Post-quantum FIPS 204 wallet. This is the destination for migrations.</p>
         </article>
         <article className="info-card">

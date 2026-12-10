@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -12,8 +12,12 @@ import {
 } from 'lucide-react';
 import api from '../api';
 import { useVault } from '../context/VaultContext';
-import { generateWallet, signTxHash } from '../lib/crypto';
+import { signTxHash } from '../lib/crypto';
 import { computeTxHash } from '../lib/txhash';
+import NextStepHint from '../components/onboarding/NextStepHint';
+import Term from '../components/onboarding/Term';
+import useWalletActions, { errorMessage } from '../hooks/useWalletActions';
+import { mergeWallets } from '../lib/guide';
 import {
   Badge,
   CopyButton,
@@ -31,17 +35,20 @@ import {
 const STEPS = ['Choose', 'Review', 'Done'];
 
 export default function MigratePage() {
-  const { wallets: localWallets, addWallet, getWallet } = useVault();
+  const { wallets: localWallets, getWallet } = useVault();
+  const { creating: creatingType, createWallet } = useWalletActions();
+  const creating = creatingType === 'mldsa';
+  const [searchParams] = useSearchParams();
   const [serverWallets, setServerWallets] = useState([]);
   const [migrations, setMigrations] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [oldAddress, setOldAddress] = useState('');
-  const [newAddress, setNewAddress] = useState('');
+  // Deep links from the guide (?from=&to=) preselect wallets when still valid.
+  const [oldAddress, setOldAddress] = useState(() => searchParams.get('from') || '');
+  const [newAddress, setNewAddress] = useState(() => searchParams.get('to') || '');
   const [prepared, setPrepared] = useState(null);
   const [result, setResult] = useState(null);
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(null);
 
@@ -65,11 +72,7 @@ export default function MigratePage() {
     load();
   }, []);
 
-  const serverByAddress = new Map(serverWallets.map((wallet) => [wallet.address, wallet]));
-  const myWallets = localWallets.map((wallet) => ({
-    ...wallet,
-    ...(serverByAddress.get(wallet.address) || {}),
-  }));
+  const myWallets = mergeWallets(localWallets, serverWallets);
   const oldOptions = myWallets.filter(
     (wallet) =>
       wallet.walletType === 'ecdsa' &&
@@ -97,19 +100,10 @@ export default function MigratePage() {
   };
 
   const createDestination = async () => {
-    setCreating(true);
     setError('');
     setNotice(null);
     try {
-      const wallet = await generateWallet('mldsa');
-      const response = await api.post('/wallets', {
-        wallet_type: 'mldsa',
-        public_key: wallet.publicKey,
-      });
-      if (response.data.address !== wallet.address) {
-        throw new Error('The server returned a different address for this key.');
-      }
-      await addWallet(wallet);
+      const wallet = await createWallet('mldsa');
       setNewAddress(wallet.address);
       setNotice({
         tone: 'success',
@@ -117,11 +111,7 @@ export default function MigratePage() {
       });
       await load();
     } catch (err) {
-      setError(
-        err.response?.data?.detail || err.message || 'Could not create destination wallet.',
-      );
-    } finally {
-      setCreating(false);
+      setError(errorMessage(err, 'Could not create destination wallet.'));
     }
   };
 
@@ -216,6 +206,7 @@ export default function MigratePage() {
       />
 
       {error && <Notice tone="danger">{error}</Notice>}
+      {step === 0 && <NextStepHint wallets={myWallets} />}
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       {oldOptions.length === 0 && step === 0 ? (
@@ -328,7 +319,9 @@ export default function MigratePage() {
                     <div className="eyebrow">Step 2</div>
                     <h2>Review dual-signed migration</h2>
                   </div>
-                  <Badge tone="amber">2 signatures required</Badge>
+                  <Badge tone="amber">
+                    <Term name="dualsig">2 signatures required</Term>
+                  </Badge>
                 </div>
 
                 <div className="migration-visual">
@@ -354,7 +347,9 @@ export default function MigratePage() {
 
                 <dl className="review-list">
                   <div>
-                    <dt>Nonce</dt>
+                    <dt>
+                      <Term name="nonce">Nonce</Term>
+                    </dt>
                     <dd>
                       <code>{prepared.nonce}</code>
                     </dd>

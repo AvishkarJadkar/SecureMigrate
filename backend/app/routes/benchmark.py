@@ -12,7 +12,7 @@ _latest_results: dict | None = None
 def run_benchmark(req: BenchmarkRequest = BenchmarkRequest()):
     global _latest_results
     try:
-        _latest_results = benchmark_service.run_benchmark(req.iterations)
+        _latest_results = benchmark_service.run_benchmark(req.iterations, req.message_size)
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=503, detail=str(exc))
     return _latest_results

@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { VaultProvider } from './context/VaultContext';
 import AppLayout from './components/AppLayout';
@@ -7,7 +8,11 @@ import WalletsPage from './pages/WalletsPage';
 import SendPage from './pages/SendPage';
 import MigratePage from './pages/MigratePage';
 import ActivityPage from './pages/ActivityPage';
-import BenchmarkPage from './pages/BenchmarkPage';
+import HelpPage from './pages/HelpPage';
+import { Spinner } from './components/ui';
+
+// Charts and the benchmark worker are heavy; load them only when visited.
+const BenchmarkPage = lazy(() => import('./pages/BenchmarkPage'));
 
 function App() {
   return (
@@ -21,7 +26,15 @@ function App() {
             <Route path="send" element={<SendPage />} />
             <Route path="migrate" element={<MigratePage />} />
             <Route path="activity" element={<ActivityPage />} />
-            <Route path="benchmark" element={<BenchmarkPage />} />
+            <Route
+              path="benchmark"
+              element={
+                <Suspense fallback={<Spinner label="Loading benchmark…" />}>
+                  <BenchmarkPage />
+                </Suspense>
+              }
+            />
+            <Route path="help" element={<HelpPage />} />
           </Route>
           <Route path="/wallets" element={<Navigate to="/app/wallets" replace />} />
           <Route path="/send" element={<Navigate to="/app/send" replace />} />

@@ -12,6 +12,8 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import MarketSection from '../components/market/MarketSection';
+import '../components/onboarding/onboarding.css';
 
 function SectionHeading({ eyebrow, title, text }) {
   return (
@@ -41,6 +43,7 @@ export default function LandingPage() {
           </span>
         </Link>
         <div className="landing-links">
+          <a href="#markets">Markets</a>
           <a href="#how">How it works</a>
           <a href="#security">Security</a>
           <a href="#stack">Stack</a>
@@ -152,6 +155,8 @@ export default function LandingPage() {
           </span>
         </section>
 
+        <MarketSection />
+
         <section id="how" className="landing-section">
           <SectionHeading
             eyebrow="How it works"
@@ -169,6 +174,9 @@ export default function LandingPage() {
                 Your ECDSA and ML-DSA keypairs are generated in the browser and
                 encrypted in a password-protected vault.
               </p>
+              <Link to="/app/wallets" className="landing-step-link">
+                Create a wallet <ArrowRight size={13} />
+              </Link>
             </article>
             <article className="landing-step">
               <span className="step-number">02</span>
@@ -180,6 +188,9 @@ export default function LandingPage() {
                 The server returns the exact transaction hash. You inspect the
                 details, then sign the hash on your device.
               </p>
+              <Link to="/app/send" className="landing-step-link">
+                Send a transfer <ArrowRight size={13} />
+              </Link>
             </article>
             <article className="landing-step">
               <span className="step-number">03</span>
@@ -191,7 +202,22 @@ export default function LandingPage() {
                 The API validates both signatures, mines the migration, and
                 permanently disables the old ECDSA wallet.
               </p>
+              <Link to="/app/migrate" className="landing-step-link">
+                Migrate a wallet <ArrowRight size={13} />
+              </Link>
             </article>
+          </div>
+          <div className="landing-try">
+            <div>
+              <strong>New here? Try it in 2 minutes.</strong>
+              <span className="muted">
+                Create a vault, and the guided setup walks you through every step with
+                one-click buttons. Free test coins, no real money.
+              </span>
+            </div>
+            <Link to="/app" className="btn btn-primary">
+              Start the guided setup <ArrowRight size={15} />
+            </Link>
           </div>
         </section>
 

@@ -5,13 +5,18 @@ import {
   ArrowRightLeft,
   Coins,
   Droplets,
+  Gauge,
   KeyRound,
+  LifeBuoy,
   Link2,
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
 import api from '../api';
 import { useVault } from '../context/VaultContext';
+import GuidedSetup from '../components/onboarding/GuidedSetup';
+import useWalletActions, { errorMessage } from '../hooks/useWalletActions';
+import { mergeWallets } from '../lib/guide';
 import {
   Badge,
   EmptyState,
@@ -34,14 +39,14 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState('');
-  const [funding, setFunding] = useState('');
+  const { funding, fundWallet } = useWalletActions();
 
   const load = async () => {
     try {
       const [walletsResponse, txResponse, statusResponse, healthResponse] =
         await Promise.all([
           api.get('/wallets'),
-          api.get('/transactions?limit=6'),
+          api.get('/transactions?limit=200'),
           api.get('/chain/status'),
           api.get('/health'),
         ]);
@@ -61,36 +66,25 @@ export default function Dashboard() {
     load();
   }, []);
 
-  const serverByAddress = new Map(serverWallets.map((wallet) => [wallet.address, wallet]));
-  const myWallets = localWallets.map((wallet) => ({
-    ...wallet,
-    ...(serverByAddress.get(wallet.address) || {}),
-  }));
+  const myWallets = mergeWallets(localWallets, serverWallets);
   const totalBalance = myWallets.reduce(
     (sum, wallet) => sum + Number(wallet.balance || 0),
     0,
   );
   const localAddresses = new Set(localWallets.map((wallet) => wallet.address));
-  const myTransactions = transactions.filter(
-    (tx) => localAddresses.has(tx.sender) || localAddresses.has(tx.recipient),
-  );
-  const hasFunded = myWallets.some((wallet) => Number(wallet.balance || 0) > 0);
-  const hasMlDsa = myWallets.some((wallet) => wallet.walletType === 'mldsa');
+  // Most recent first; the API returns newest first.
+  const myTransactions = transactions
+    .filter((tx) => localAddresses.has(tx.sender) || localAddresses.has(tx.recipient))
+    .slice(0, 6);
 
   const fund = async (address) => {
-    setFunding(address);
     setNotice(null);
     try {
-      await api.post('/chain/faucet', { address, amount: 100 });
+      await fundWallet(address);
       setNotice({ tone: 'success', text: 'Added 100 test coins to your wallet.' });
       await load();
     } catch (err) {
-      setNotice({
-        tone: 'danger',
-        text: err.response?.data?.detail || 'Faucet could not fund this wallet.',
-      });
-    } finally {
-      setFunding('');
+      setNotice({ tone: 'danger', text: errorMessage(err, 'Faucet could not fund this wallet.') });
     }
   };
 
@@ -111,6 +105,8 @@ export default function Dashboard() {
 
       {error && <Notice tone="danger">{error}</Notice>}
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+
+      {!error && <GuidedSetup wallets={myWallets} transactions={transactions} onChanged={load} />}
 
       <div className="stat-grid">
         <StatCard
@@ -213,36 +209,24 @@ export default function Dashboard() {
         <section className="panel getting-started">
           <div className="panel-head">
             <div>
-              <div className="eyebrow">First run</div>
-              <h2>Getting started</h2>
+              <div className="eyebrow">Shortcuts</div>
+              <h2>Quick actions</h2>
             </div>
           </div>
-          <ol className="checklist">
-            <li className={myWallets.length > 0 ? 'done' : 'current'}>
-              <span>{myWallets.length > 0 ? '✓' : '1'}</span>
-              <div>
-                <strong>Create a client-custody wallet</strong>
-                <p>Generate the keypair in your browser.</p>
-              </div>
-            </li>
-            <li className={hasFunded ? 'done' : myWallets.length > 0 ? 'current' : ''}>
-              <span>{hasFunded ? '✓' : '2'}</span>
-              <div>
-                <strong>Fund it from the faucet</strong>
-                <p>Get test coins without exposing a key.</p>
-              </div>
-            </li>
-            <li className={hasMlDsa ? 'done' : hasFunded ? 'current' : ''}>
-              <span>{hasMlDsa ? '✓' : '3'}</span>
-              <div>
-                <strong>Migrate to ML-DSA</strong>
-                <p>Dual-sign one transaction and retire the old key.</p>
-              </div>
-            </li>
-          </ol>
-          <Link to="/app/migrate" className="btn btn-secondary btn-block">
-            <ShieldCheck size={16} /> Open migration flow
-          </Link>
+          <div className="quick-actions">
+            <Link to="/app/migrate" className="btn btn-secondary btn-block">
+              <ShieldCheck size={16} /> Migrate a wallet
+            </Link>
+            <Link to="/app/send" className="btn btn-ghost btn-block">
+              <ArrowRightLeft size={16} /> Send coins
+            </Link>
+            <Link to="/app/benchmark" className="btn btn-ghost btn-block">
+              <Gauge size={16} /> Compare performance
+            </Link>
+            <Link to="/app/help" className="btn btn-ghost btn-block">
+              <LifeBuoy size={16} /> Help &amp; glossary
+            </Link>
+          </div>
         </section>
       </div>
 

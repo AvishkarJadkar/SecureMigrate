@@ -5,6 +5,7 @@ import {
   ArrowRightLeft,
   Gauge,
   Home,
+  LifeBuoy,
   LockKeyhole,
   Menu,
   ShieldCheck,
@@ -14,6 +15,8 @@ import {
 import api from '../api';
 import { useVault } from '../context/VaultContext';
 import VaultGate from './VaultGate';
+import WelcomeTour from './onboarding/WelcomeTour';
+import { TOUR_SEEN_KEY, readFlag, writeFlag } from '../lib/guide';
 
 const NAV_ITEMS = [
   { to: '/app', label: 'Overview', icon: Home, end: true },
@@ -22,6 +25,7 @@ const NAV_ITEMS = [
   { to: '/app/migrate', label: 'Migrate', icon: ShieldCheck },
   { to: '/app/activity', label: 'Activity', icon: Activity },
   { to: '/app/benchmark', label: 'Benchmark', icon: Gauge },
+  { to: '/app/help', label: 'Help', icon: LifeBuoy },
 ];
 
 const MOBILE_QUERY = '(max-width: 980px)';
@@ -46,12 +50,16 @@ const PAGE_TITLES = {
   '/app/migrate': ['Migrate', 'Move value from ECDSA to ML-DSA'],
   '/app/activity': ['Activity', 'Transfers and migrations on this chain'],
   '/app/benchmark': ['Benchmark', 'ECDSA versus ML-DSA-65 on this machine'],
+  '/app/help': ['Help', 'Walkthrough, glossary and FAQ'],
 };
 
 export default function AppLayout() {
   const { status, wallets, lockVault } = useVault();
   const [menuOpen, setMenuOpen] = useState(false);
   const [health, setHealth] = useState(null);
+  // The welcome tour opens automatically once, after the first unlock.
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourChecked, setTourChecked] = useState(false);
   const location = useLocation();
   const isMobile = useIsMobile();
   // Off-canvas sidebar must not be reachable by keyboard or screen readers.
@@ -76,6 +84,18 @@ export default function AppLayout() {
       active = false;
     };
   }, [status]);
+
+  if (status === 'unlocked' && !tourChecked) {
+    // Decide once per unlock, during render, whether to auto-open the tour.
+    setTourChecked(true);
+    if (!readFlag(TOUR_SEEN_KEY)) setTourOpen(true);
+  }
+
+  const closeTour = () => {
+    writeFlag(TOUR_SEEN_KEY);
+    setTourOpen(false);
+  };
+  const openTour = () => setTourOpen(true);
 
   if (status !== 'unlocked') return <VaultGate />;
 
@@ -172,6 +192,9 @@ export default function AppLayout() {
             </div>
           </div>
           <div className="topbar-actions">
+            <button type="button" className="btn btn-ghost btn-xs" onClick={openTour}>
+              <LifeBuoy size={14} /> Guide
+            </button>
             <span className={`network-pill ${health ? 'online' : 'offline'}`}>
               <span className="status-dot" />
               {health ? `API · ${health.pqc_backend === 'liboqs' ? 'liboqs' : 'mock'}` : 'API offline'}
@@ -180,9 +203,10 @@ export default function AppLayout() {
         </header>
 
         <main className="content">
-          <Outlet />
+          <Outlet context={{ openTour }} />
         </main>
       </div>
+      {tourOpen && <WelcomeTour onClose={closeTour} />}
     </div>
   );
 }

@@ -137,6 +137,7 @@ class BlockInfo(BaseModel):
 
 class BenchmarkRequest(BaseModel):
     iterations: int = Field(default=50, ge=1, le=500)
+    message_size: int = Field(default=64, ge=1, le=65536)
 
 class AlgorithmBenchmark(BaseModel):
     algorithm: str
@@ -152,6 +153,9 @@ class AlgorithmBenchmark(BaseModel):
     keygen_std_ms: float = 0.0
     sign_std_ms: float = 0.0
     verify_std_ms: float = 0.0
+    keygen_p95_ms: float = 0.0
+    sign_p95_ms: float = 0.0
+    verify_p95_ms: float = 0.0
     correctness_ok: bool = True
     keygen_times: List[float]
     sign_times: List[float]
@@ -159,6 +163,7 @@ class AlgorithmBenchmark(BaseModel):
 
 class BenchmarkResponse(BaseModel):
     iterations: int
+    message_size: int = 64
     ecdsa: AlgorithmBenchmark
     mldsa: AlgorithmBenchmark
     comparison: Dict[str, Any]

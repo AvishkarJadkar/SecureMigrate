@@ -1,5 +1,7 @@
 """Benchmark ECDSA vs real ML-DSA-65 on the same hardware."""
 
+import math
+import os
 import statistics
 import time
 from typing import Callable
@@ -8,11 +10,19 @@ from app.crypto.ecdsa_wallet import ECDSAWallet
 from app.crypto.mldsa_wallet import MLDSAWallet
 
 
+def _percentile(times: list[float], pct: float) -> float:
+    """Nearest-rank percentile (no interpolation)."""
+    ordered = sorted(times)
+    rank = max(1, math.ceil(pct / 100 * len(ordered)))
+    return ordered[rank - 1]
+
+
 def _stats(times: list[float]) -> dict:
     return {
         "avg": round(statistics.mean(times), 4),
         "median": round(statistics.median(times), 4),
         "std": round(statistics.pstdev(times), 4),
+        "p95": round(_percentile(times, 95), 4),
         "times": [round(t, 4) for t in times],
     }
 
@@ -26,8 +36,8 @@ def _benchmark(
     private_key_size: Callable,
     signature_size: Callable,
     iterations: int,
+    message: bytes,
 ) -> dict:
-    message = b"Benchmark test message for SecureMigrate performance comparison"
 
     # Warm-up: exclude first-call/import/cache effects from measurements.
     for _ in range(3):
@@ -75,6 +85,9 @@ def _benchmark(
         "keygen_std_ms": kg["std"],
         "sign_std_ms": sg["std"],
         "verify_std_ms": vf["std"],
+        "keygen_p95_ms": kg["p95"],
+        "sign_p95_ms": sg["p95"],
+        "verify_p95_ms": vf["p95"],
         "correctness_ok": correctness_ok,
         "keygen_times": kg["times"],
         "sign_times": sg["times"],
@@ -82,9 +95,13 @@ def _benchmark(
     }
 
 
-def run_benchmark(iterations: int = 50) -> dict:
+def run_benchmark(iterations: int = 50, message_size: int = 64) -> dict:
     if iterations < 1:
         raise ValueError("iterations must be at least 1")
+    if not 1 <= message_size <= 65536:
+        raise ValueError("message_size must be between 1 and 65536 bytes")
+    # Same random message for both algorithms so the comparison is fair.
+    message = os.urandom(message_size)
     if MLDSAWallet.is_mock:
         raise RuntimeError("ML-DSA benchmark requires the real liboqs backend, not a mock")
 
@@ -97,6 +114,7 @@ def run_benchmark(iterations: int = 50) -> dict:
         private_key_size=lambda w: len(bytes.fromhex(w.private_key_hex)),
         signature_size=lambda s: len(bytes.fromhex(s)),
         iterations=iterations,
+        message=message,
     )
 
     mldsa = _benchmark(
@@ -108,6 +126,7 @@ def run_benchmark(iterations: int = 50) -> dict:
         private_key_size=lambda w: len(bytes.fromhex(w.private_key_hex)),
         signature_size=lambda s: len(bytes.fromhex(s)),
         iterations=iterations,
+        message=message,
     )
 
     def ratio(a: float, b: float) -> float:
@@ -119,8 +138,11 @@ def run_benchmark(iterations: int = 50) -> dict:
     key_ratio = ratio(mldsa["key_size_bytes"], ecdsa["key_size_bytes"])
     sig_ratio = ratio(mldsa["signature_size_bytes"], ecdsa["signature_size_bytes"])
 
-    def word(r: float) -> str:
-        return "slower" if r >= 1 else "faster"
+    def relative(r: float) -> str:
+        # "0.25x slower" reads wrong; express sub-1 ratios as "4.00x faster".
+        if r >= 1:
+            return f"{r:.2f}x slower"
+        return f"{1 / max(r, 0.0001):.2f}x faster"
 
     comparison = {
         "pqc_backend": "liboqs",
@@ -132,14 +154,15 @@ def run_benchmark(iterations: int = 50) -> dict:
         "sig_size_ratio": sig_ratio,
         "summary": (
             f"ML-DSA public keys are {key_ratio:.2f}x larger and signatures are "
-            f"{sig_ratio:.2f}x larger. ML-DSA keygen is {keygen_ratio:.2f}x "
-            f"{word(keygen_ratio)}, signing is {sign_ratio:.2f}x {word(sign_ratio)}, "
-            f"and verification is {verify_ratio:.2f}x {word(verify_ratio)}."
+            f"{sig_ratio:.2f}x larger. ML-DSA keygen is {relative(keygen_ratio)}, "
+            f"signing is {relative(sign_ratio)}, and verification is "
+            f"{relative(verify_ratio)}."
         ),
     }
 
     return {
         "iterations": iterations,
+        "message_size": message_size,
         "ecdsa": ecdsa,
         "mldsa": mldsa,
         "comparison": comparison,

@@ -1,0 +1,459 @@
+/* ── Guided setup card ─────────────────────────────────────────── */
+.guide-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.guide-head h2 {
+  margin-bottom: 4px;
+}
+
+.guide-head p {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.guide-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 12px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.guide-progress-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12);
+  overflow: hidden;
+}
+
+.guide-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary), var(--green));
+  transition: width 400ms ease;
+}
+
+.guide-message {
+  margin-bottom: 12px;
+}
+
+.guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guide-step {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+
+.guide-step-current {
+  border-color: rgba(124, 140, 255, 0.4);
+  background: rgba(124, 140, 255, 0.08);
+}
+
+.guide-marker {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.guide-step-done .guide-marker {
+  border-color: transparent;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.guide-step-current .guide-marker {
+  border-color: var(--primary);
+  color: #c7d2fe;
+}
+
+.guide-body strong {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.guide-step-done .guide-body strong {
+  color: var(--muted-strong);
+}
+
+.guide-body p {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.guide-step.optional .guide-body strong {
+  font-weight: 600;
+}
+
+.spin {
+  animation: guide-spin 0.9s linear infinite;
+}
+
+@keyframes guide-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Next-step hint ────────────────────────────────────────────── */
+.next-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(124, 140, 255, 0.3);
+  border-radius: 12px;
+  background: rgba(124, 140, 255, 0.07);
+  padding: 10px 14px;
+  font-size: 0.86rem;
+  color: var(--muted-strong);
+}
+
+.next-hint svg {
+  color: var(--primary);
+  flex: 0 0 auto;
+}
+
+.next-hint > span {
+  flex: 1;
+}
+
+.next-hint strong {
+  color: var(--text);
+}
+
+/* ── Inline glossary term ──────────────────────────────────────── */
+.term {
+  position: relative;
+  text-decoration: underline dotted rgba(148, 163, 184, 0.7);
+  text-underline-offset: 3px;
+  cursor: help;
+  outline: none;
+}
+
+.term:focus-visible {
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.term-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  width: max-content;
+  max-width: 280px;
+  transform: translateX(-50%);
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: #0b1222;
+  box-shadow: var(--shadow);
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--muted-strong);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  /* display:none keeps hidden tips out of layout so they never widen the page. */
+  display: none;
+  pointer-events: none;
+}
+
+.term-tip strong {
+  display: block;
+  color: var(--text);
+  margin-bottom: 3px;
+}
+
+.term:hover .term-tip,
+.term:focus .term-tip {
+  display: block;
+}
+
+/* ── Welcome tour ──────────────────────────────────────────────── */
+.tour-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(3, 6, 14, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.tour {
+  position: relative;
+  width: min(480px, 100%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(124, 140, 255, 0.08), transparent 40%), var(--panel-solid);
+  box-shadow: var(--shadow);
+  padding: 28px;
+}
+
+.tour-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.tour-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  color: #c7d2fe;
+  margin-bottom: 14px;
+}
+
+.tour-step-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary-2);
+  margin-bottom: 6px;
+}
+
+.tour h2 {
+  margin: 0 0 10px;
+  font-size: 1.35rem;
+}
+
+.tour-body {
+  min-height: 132px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--muted-strong);
+}
+
+.tour-body p {
+  margin: 0 0 10px;
+}
+
+.tour-flow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tour-flow li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tour-flow svg {
+  color: var(--primary-2);
+  flex: 0 0 auto;
+}
+
+.tour-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 14px 0 18px;
+}
+
+.tour-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.3);
+}
+
+.tour-dots span.active {
+  width: 20px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.tour-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* ── Help page ─────────────────────────────────────────────────── */
+.help-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.help-step {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  gap: 14px;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.help-step-number {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: #c7d2fe;
+  font-weight: 700;
+}
+
+.help-step h3 {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+.help-step p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.glossary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.glossary > div {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.glossary dt {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.glossary dd {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.faq details {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+}
+
+.faq details:last-child {
+  border-bottom: 0;
+}
+
+.faq summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 0.92rem;
+}
+
+.faq summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.faq details p {
+  margin: 8px 0 0;
+  font-size: 0.86rem;
+  color: var(--muted-strong);
+  line-height: 1.6;
+}
+
+.landing-step-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--primary-2);
+}
+
+@media (max-width: 720px) {
+  .glossary {
+    grid-template-columns: 1fr;
+  }
+  .help-step,
+  .guide-step {
+    grid-template-columns: 28px 1fr;
+  }
+  .help-step > :last-child,
+  .guide-action {
+    grid-column: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin { animation: none; }
+  .guide-progress-fill { transition: none; }
+}
+
+.quick-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.landing-try {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  padding: 18px 20px;
+  border: 1px solid rgba(124, 140, 255, 0.3);
+  border-radius: var(--radius);
+  background: rgba(124, 140, 255, 0.07);
+}
+
+.landing-try > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
