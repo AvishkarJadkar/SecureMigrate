@@ -1,3 +1,4 @@
+import re
 import time
 
 from sqlalchemy.orm import Session
@@ -6,6 +7,17 @@ from app.blockchain.chain import Blockchain
 from app.blockchain.transaction import Transaction
 from app.config import CHAIN_ID
 from app.models import TransactionModel, WalletModel
+
+
+_ADDRESS_RE = re.compile(r"^0x[0-9a-f]{40}$")
+
+
+def _normalize_recipient(address: str) -> str:
+    """Normalize and validate a recipient so typos cannot burn funds."""
+    normalized = (address or "").strip().lower()
+    if not _ADDRESS_RE.fullmatch(normalized):
+        raise ValueError("Recipient must be a 0x-prefixed 40-character hex address")
+    return normalized
 
 
 def _get_sender(db: Session, address: str) -> WalletModel:
@@ -26,8 +38,11 @@ def prepare_transfer(
 ) -> dict:
     """Build the canonical unsigned transfer. The client signs tx_hash locally."""
     sender = _get_sender(db, sender_address)
+    recipient_address = _normalize_recipient(recipient_address)
     if recipient_address == sender_address:
         raise ValueError("Sender and recipient must be different")
+    if recipient_address in blockchain.migrated_addresses:
+        raise ValueError("Recipient wallet has been migrated and can no longer receive funds")
     if amount <= 0:
         raise ValueError("Amount must be positive")
     balance = blockchain.get_balance(sender_address)
@@ -63,6 +78,10 @@ def submit_transfer(db: Session, blockchain: Blockchain, req) -> dict:
     sender = _get_sender(db, req.sender)
     if sender.wallet_type != req.sig_algo or sender.public_key != req.public_key:
         raise ValueError("Transaction public key does not match the sender wallet")
+    if req.recipient == req.sender:
+        raise ValueError("Sender and recipient must be different")
+    if req.recipient in blockchain.migrated_addresses:
+        raise ValueError("Recipient wallet has been migrated and can no longer receive funds")
 
     tx = Transaction(
         sender=req.sender,

@@ -13,6 +13,7 @@ import {
 import api from '../api';
 import { useVault } from '../context/VaultContext';
 import { generateWallet, signTxHash } from '../lib/crypto';
+import { computeTxHash } from '../lib/txhash';
 import {
   Badge,
   CopyButton,
@@ -78,8 +79,13 @@ export default function MigratePage() {
   const newOptions = myWallets.filter(
     (wallet) => wallet.walletType === 'mldsa' && !wallet.is_migrated,
   );
-  const effectiveOld = oldAddress || oldOptions[0]?.address || '';
-  const effectiveNew = newAddress || newOptions[0]?.address || '';
+  // Ignore stale selections (e.g. a source wallet that was just migrated).
+  const effectiveOld = oldOptions.some((wallet) => wallet.address === oldAddress)
+    ? oldAddress
+    : oldOptions[0]?.address || '';
+  const effectiveNew = newOptions.some((wallet) => wallet.address === newAddress)
+    ? newAddress
+    : newOptions[0]?.address || '';
   const oldWallet = myWallets.find((wallet) => wallet.address === effectiveOld);
 
   const reset = () => {
@@ -136,10 +142,30 @@ export default function MigratePage() {
         old_address: effectiveOld,
         new_address: effectiveNew,
       });
-      setPrepared(response.data);
+      const tx = response.data;
+      // Verify the payload binds exactly these two local keys before signing.
+      const oldLocal = getWallet(effectiveOld);
+      const newLocal = getWallet(effectiveNew);
+      if (
+        !oldLocal ||
+        !newLocal ||
+        tx.tx_type !== 'migration' ||
+        tx.sender !== effectiveOld ||
+        tx.recipient !== effectiveNew ||
+        tx.public_key !== oldLocal.publicKey ||
+        tx.new_public_key !== newLocal.publicKey ||
+        (await computeTxHash({ ...tx, sig_algo: 'ecdsa' })) !== tx.tx_hash
+      ) {
+        throw new Error(
+          'The prepared migration does not match the selected wallets. It was not signed.',
+        );
+      }
+      setPrepared(tx);
       setStep(1);
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not prepare the migration.');
+      setError(
+        err.response?.data?.detail || err.message || 'Could not prepare the migration.',
+      );
     } finally {
       setBusy(false);
     }
@@ -153,6 +179,9 @@ export default function MigratePage() {
       const newLocal = getWallet(prepared.recipient);
       if (!oldLocal || !newLocal) {
         throw new Error('One of the private keys is not in this vault.');
+      }
+      if ((await computeTxHash({ ...prepared, sig_algo: 'ecdsa' })) !== prepared.tx_hash) {
+        throw new Error('Migration hash check failed. Nothing was signed.');
       }
       const oldSignature = signTxHash('ecdsa', oldLocal.privateKey, prepared.tx_hash);
       const newSignature = signTxHash('mldsa', newLocal.privateKey, prepared.tx_hash);

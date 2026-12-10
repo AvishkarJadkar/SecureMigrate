@@ -24,6 +24,21 @@ const NAV_ITEMS = [
   { to: '/app/benchmark', label: 'Benchmark', icon: Gauge },
 ];
 
+const MOBILE_QUERY = '(max-width: 980px)';
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia(MOBILE_QUERY);
+    const onChange = (event) => setIsMobile(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return isMobile;
+}
+
 const PAGE_TITLES = {
   '/app': ['Overview', 'Your wallets and network at a glance'],
   '/app/wallets': ['Wallets', 'Create and manage client-custody keys'],
@@ -38,6 +53,9 @@ export default function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [health, setHealth] = useState(null);
   const location = useLocation();
+  const isMobile = useIsMobile();
+  // Off-canvas sidebar must not be reachable by keyboard or screen readers.
+  const sidebarHidden = isMobile && !menuOpen;
 
   useEffect(() => {
     setMenuOpen(false);
@@ -74,7 +92,11 @@ export default function AppLayout() {
         />
       )}
 
-      <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
+      <aside
+        className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}
+        inert={sidebarHidden}
+        aria-hidden={sidebarHidden || undefined}
+      >
         <div className="sidebar-top">
           <Link to="/app" className="brand">
             <span className="brand-mark">

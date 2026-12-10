@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -43,7 +43,10 @@ def submit_transaction(req: SubmitTransferRequest, db: Session = Depends(get_db)
 
 
 @router.get("", response_model=list[TransactionResponse])
-def list_transactions(limit: int = 50, db: Session = Depends(get_db)):
+def list_transactions(
+    limit: int = Query(default=50, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
     txs = tx_service.get_all_transactions(db, limit)
     return [
         TransactionResponse(

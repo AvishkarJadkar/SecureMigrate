@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Activity, ArrowDownLeft, ArrowUpRight, Filter } from 'lucide-react';
+import {
+  Activity,
+  ArrowDownLeft,
+  ArrowRightLeft,
+  ArrowUpRight,
+  Filter,
+} from 'lucide-react';
 import api from '../api';
 import { useVault } from '../context/VaultContext';
 import {
@@ -133,7 +139,12 @@ export default function ActivityPage() {
                       </td>
                       <td>
                         {isMine ? (
-                          localAddresses.has(transaction.sender) ? (
+                          localAddresses.has(transaction.sender) &&
+                          localAddresses.has(transaction.recipient) ? (
+                            <span className="direction">
+                              <ArrowRightLeft size={14} /> Internal
+                            </span>
+                          ) : localAddresses.has(transaction.sender) ? (
                             <span className="direction direction-out">
                               <ArrowUpRight size={14} /> Out
                             </span>

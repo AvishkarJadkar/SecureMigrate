@@ -131,13 +131,15 @@ export default function Dashboard() {
           icon={Link2}
           label="Chain height"
           value={status?.chain_length ?? '—'}
-          hint={status?.is_valid ? 'Chain verified' : 'Chain check failed'}
+          hint={
+            !status ? 'Chain status unavailable' : status.is_valid ? 'Chain verified' : 'Chain check failed'
+          }
           tone="indigo"
         />
         <StatCard
           icon={ShieldCheck}
           label="PQC backend"
-          value={health?.pqc_backend === 'liboqs' ? 'liboqs' : 'mock'}
+          value={health ? (health.pqc_backend === 'liboqs' ? 'liboqs' : 'mock') : '—'}
           hint={`Chain ID · ${health?.chain_id || '—'}`}
           tone="amber"
         />

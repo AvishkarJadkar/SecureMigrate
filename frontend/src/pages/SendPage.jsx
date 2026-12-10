@@ -13,6 +13,7 @@ import {
 import api from '../api';
 import { useVault } from '../context/VaultContext';
 import { signTxHash } from '../lib/crypto';
+import { computeTxHash } from '../lib/txhash';
 import {
   Badge,
   CopyButton,
@@ -63,7 +64,10 @@ export default function SendPage() {
     ...(serverByAddress.get(wallet.address) || {}),
   }));
   const activeWallets = myWallets.filter((wallet) => !wallet.is_migrated);
-  const effectiveSender = senderAddress || activeWallets[0]?.address || '';
+  // Fall back to the first spendable wallet if the chosen one was migrated.
+  const effectiveSender = activeWallets.some((wallet) => wallet.address === senderAddress)
+    ? senderAddress
+    : activeWallets[0]?.address || '';
   const sender = myWallets.find((wallet) => wallet.address === effectiveSender);
   const available = Number(sender?.balance || 0);
   const recipientOptions = serverWallets.filter(
@@ -86,17 +90,42 @@ export default function SendPage() {
       setError('Choose a sender, recipient, and amount.');
       return;
     }
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setError('Enter an amount greater than zero.');
+      return;
+    }
     setBusy(true);
     try {
       const response = await api.post('/transactions/prepare', {
         sender_address: effectiveSender,
         recipient_address: recipient.trim(),
-        amount: Number(amount),
+        amount: numericAmount,
       });
-      setPrepared(response.data);
+      const tx = response.data;
+      // Never trust the server's hash blindly: check it describes what the
+      // user asked for and was computed over exactly these fields.
+      const localWallet = getWallet(effectiveSender);
+      if (
+        !localWallet ||
+        tx.tx_type !== 'transfer' ||
+        tx.sender !== effectiveSender ||
+        tx.recipient !== recipient.trim().toLowerCase() ||
+        Math.abs(Number(tx.amount) - numericAmount) > 1e-8 ||
+        tx.public_key !== localWallet.publicKey ||
+        tx.sig_algo !== localWallet.walletType ||
+        (await computeTxHash(tx)) !== tx.tx_hash
+      ) {
+        throw new Error(
+          'The prepared transaction does not match your request. It was not signed.',
+        );
+      }
+      setPrepared(tx);
       setStep(1);
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not prepare the transaction.');
+      setError(
+        err.response?.data?.detail || err.message || 'Could not prepare the transaction.',
+      );
     } finally {
       setBusy(false);
     }
@@ -109,6 +138,9 @@ export default function SendPage() {
       const localWallet = getWallet(prepared.sender);
       if (!localWallet) {
         throw new Error('The sender private key is not in this vault.');
+      }
+      if ((await computeTxHash(prepared)) !== prepared.tx_hash) {
+        throw new Error('Transaction hash check failed. Nothing was signed.');
       }
       const signature = signTxHash(
         localWallet.walletType,

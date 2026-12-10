@@ -50,6 +50,10 @@ class Blockchain:
                 return False
             if tx.sender in self.migrated_addresses:
                 return False
+            # Migrated addresses are permanently spend-disabled, so anything sent
+            # to one would be stranded forever.
+            if tx.recipient in self.migrated_addresses:
+                return False
 
             if tx.tx_type == "migration":
                 if tx.nonce in self.used_nonces:
@@ -253,8 +257,16 @@ class Blockchain:
 
     def fund_and_mine(self, address: str, amount: float) -> Block:
         with self._lock:
-            self.fund_wallet(address, amount)
-            return self.create_block()
+            tx = self.fund_wallet(address, amount)
+            try:
+                return self.create_block()
+            except Exception:
+                # Do not leave an unmined faucet tx queued after a failure.
+                self.pending_transactions = [
+                    pending for pending in self.pending_transactions
+                    if pending.tx_hash != tx.tx_hash
+                ]
+                raise
 
     def get_history(self, address: str) -> List[Dict]:
         with self._lock:

@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.crypto.ecdsa_wallet import ECDSAWallet
@@ -43,7 +44,15 @@ def register_wallet(db: Session, wallet_type: str, public_key_hex: str) -> Walle
         wallet_type=wallet_type,
     )
     db.add(wallet)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # A concurrent request registered the same address first.
+        db.rollback()
+        existing = get_wallet_by_address(db, address)
+        if existing and existing.public_key == public_key and existing.wallet_type == wallet_type:
+            return existing
+        raise ValueError("Address is already registered with a different key")
     db.refresh(wallet)
     return wallet
 

@@ -70,12 +70,14 @@ export default function BenchmarkPage() {
     fetchResults();
   }, []);
 
+  const clampedIterations = Math.max(1, Math.min(500, Math.round(Number(iterations)) || 50));
+
   const runBenchmark = async () => {
     setRunning(true);
     setError('');
     try {
       const response = await api.post('/benchmark/run', {
-        iterations: Math.max(1, Math.min(500, Number(iterations) || 50)),
+        iterations: clampedIterations,
       });
       setResult(response.data);
     } catch (err) {
@@ -123,7 +125,7 @@ export default function BenchmarkPage() {
       {error && <Notice tone="danger">{error}</Notice>}
       {running && (
         <Notice tone="info">
-          Running {iterations} iterations. ML-DSA signing and verification are
+          Running {clampedIterations} iterations. ML-DSA signing and verification are
           intentionally slower than ECDSA.
         </Notice>
       )}

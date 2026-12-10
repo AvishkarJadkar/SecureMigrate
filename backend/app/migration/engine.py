@@ -165,6 +165,12 @@ class MigrationEngine:
             mtx.status = "expired"
             return False, "Migration transaction has expired"
 
+        # The server issues a fixed expiry window. A client-built payload with a
+        # far-future expiry would defeat the time bound, so cap it here.
+        if payload.expiry - payload.timestamp > self.DEFAULT_EXPIRY_SECONDS + 1:
+            mtx.status = "failed"
+            return False, "Migration expiry window is longer than allowed"
+
         if payload.old_address in blockchain.migrated_addresses:
             mtx.status = "failed"
             return False, "Old wallet has already been migrated"

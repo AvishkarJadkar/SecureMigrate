@@ -3,9 +3,13 @@ SecureMigrate — FastAPI Backend
 A framework for migrating blockchain digital signatures from ECDSA to ML-DSA.
 """
 
+import math
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import API_PREFIX, CHAIN_ID, CORS_ORIGINS
 from app.database import SessionLocal, init_db
@@ -78,6 +82,26 @@ app.add_middleware(
 )
 
 # ── Routes ──────────────────────────────────────────────────────────
+# Validation errors: same shape as FastAPI's default handler, but a rejected
+# NaN/Infinity input is echoed as a string instead of crashing JSON encoding.
+def _json_safe(value):
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=422,
+        content={"detail": _json_safe(jsonable_encoder(exc.errors()))},
+    )
+
+
 app.include_router(wallets.router, prefix=API_PREFIX)
 app.include_router(transactions.router, prefix=API_PREFIX)
 app.include_router(migration.router, prefix=API_PREFIX)

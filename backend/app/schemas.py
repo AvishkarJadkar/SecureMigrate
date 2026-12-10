@@ -26,17 +26,17 @@ class TransferPrepareRequest(BaseModel):
 
     sender_address: str
     recipient_address: str
-    amount: float = Field(gt=0)
+    amount: float = Field(gt=0, allow_inf_nan=False)
 
 class TransferPrepareResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sender: str
     recipient: str
-    amount: float
+    amount: float = Field(allow_inf_nan=False)
     public_key: str
     sig_algo: Literal["ecdsa", "mldsa"]
-    timestamp: float
+    timestamp: float = Field(allow_inf_nan=False)
     tx_hash: str
     tx_type: Literal["transfer"] = "transfer"
     chain_id: str
@@ -68,12 +68,12 @@ class MigrationPrepareResponse(BaseModel):
 
     sender: str
     recipient: str
-    amount: float
+    amount: float = Field(allow_inf_nan=False)
     public_key: str
     new_public_key: str
     nonce: str
-    timestamp: float
-    expiry: float
+    timestamp: float = Field(allow_inf_nan=False)
+    expiry: float = Field(allow_inf_nan=False)
     chain_id: str
     tx_hash: str
     tx_type: Literal["migration"] = "migration"
@@ -116,7 +116,8 @@ class ChainStatus(BaseModel):
 
 class FaucetRequest(BaseModel):
     address: str
-    amount: float = Field(gt=0)
+    # Capped and finite: Infinity would otherwise poison the ledger (inf - inf = nan).
+    amount: float = Field(gt=0, le=1_000_000, allow_inf_nan=False)
 
 class MineResponse(BaseModel):
     block_index: int
